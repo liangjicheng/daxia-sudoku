@@ -61,6 +61,13 @@ header h1{font-size:19px;margin:0;letter-spacing:1px;}
 .digit .left{font-size:10px;color:var(--gray);}
 .digit.done{opacity:.32;}
 .digit:active{transform:scale(.94);}
+/* 笔记专用小数字键：仅笔记模式开启时出现，比主数字键小一圈 */
+.note-digits{display:none;grid-template-columns:repeat(9,1fr);gap:5px;margin-top:7px;justify-items:center;}
+.note-digits.show{display:grid;}
+.note-digit{background:var(--blue-soft);border:1px dashed var(--blue-line);border-radius:7px;width:78%;aspect-ratio:1/1.05;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+.note-digit .nn{font-size:clamp(11px,3.2vw,15px);font-weight:600;color:var(--blue);}
+.note-digit:active{transform:scale(.92);}
+.note-digit.done{opacity:.3;}
 .bottom{display:flex;gap:8px;margin-top:12px;}
 .btn{flex:1;border:none;border-radius:10px;padding:11px 0;font-size:14px;font-weight:600;cursor:pointer;}
 .btn.primary{background:var(--blue);color:#fff;}
@@ -118,6 +125,8 @@ header h1{font-size:19px;margin:0;letter-spacing:1px;}
   </div>
 
   <div class="digits" id="digits"></div>
+
+  <div class="note-digits" id="noteDigits"></div>
 
   <div class="bottom">
     <button class="btn ghost" id="bHelp">玩法技巧</button>
@@ -302,6 +311,12 @@ function buildBoard(){
     b.innerHTML='<span class="n">'+d+'</span><span class="left" data-left="'+d+'">9</span>';
     b.addEventListener('click',()=>inputDigit(d));dg.appendChild(b);
   }
+  const nd=document.getElementById('noteDigits');nd.innerHTML='';
+  for(let d=1;d<=9;d++){
+    const b=document.createElement('button');b.className='note-digit';b.dataset.nd=d;
+    b.innerHTML='<span class="nn">'+d+'</span>';
+    b.addEventListener('click',()=>inputDigit(d));nd.appendChild(b);
+  }
 }
 function fmt(ms){
   const t=Math.floor(ms/1000);
@@ -322,6 +337,7 @@ function renderAll(){
   document.getElementById('stHint').textContent=S.hints;
   document.getElementById('stTime').textContent=fmt(currentElapsed());
   document.getElementById('tNote').classList.toggle('on',S.noteMode);
+  document.getElementById('noteDigits').classList.toggle('show',S.noteMode);
   // 剩余计数（按正确落子统计）
   const placed=Array(10).fill(0);
   for(let r=0;r<9;r++)for(let c=0;c<9;c++){
@@ -332,6 +348,8 @@ function renderAll(){
     const btn=document.querySelector('.digit[data-d="'+d+'"]');
     btn.querySelector('.left').textContent=left;
     btn.classList.toggle('done',left===0);
+    const nbtn=document.querySelector('.note-digit[data-nd="'+d+'"]');
+    if(nbtn)nbtn.classList.toggle('done',left===0);
   }
   // 单元格
   const sel=S.sel;
