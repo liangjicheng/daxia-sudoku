@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>大虾数独</title>
 <style>
 :root{
@@ -218,8 +221,9 @@ header h1{font-size:19px;margin:0;letter-spacing:1px;}
 <script>
 "use strict";
 /* 应用版本号：单一数据源，后续按 0.01 递增（1.01、1.02…），标题与存档共用 */
-const APP_VERSION='1.03';
+const APP_VERSION='1.04';
 /* 1.03：首次进入（无存档）为空白未激活棋盘，点新游戏才开局；有存档仍自动续盘 */
+/* 1.04：版本自愈——启动时 no-store 拉 version.json，发现新版本自动带查询串重载，绕过微信 X5 等强缓存 */
 /* ---------------- 数独核心：生成/求解 ---------------- */
 const N=9;
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
@@ -697,10 +701,30 @@ document.addEventListener('keydown',e=>{
   else if(e.key.toLowerCase()==='z'){undo();}
 });
 
+/* ---------------- 版本自愈：对抗微信/浏览器强缓存 ---------------- */
+/* 旧缓存页本身不含本逻辑，故部署后首个 10 分钟窗口仍需手动刷新一次拿到带检查器的新版；之后的版本自动生效 */
+/* 抽成独立函数便于测试打桩；生产环境即 location.replace */
+function performReload(url){ location.replace(url); }
+async function checkVersionUpdate(){
+  try{
+    const resp=await fetch('version.json?ts='+Date.now(),{cache:'no-store'});
+    if(!resp.ok)return;
+    const data=await resp.json();
+    const latest=data&&data.version;
+    if(!latest||latest===APP_VERSION)return;
+    const guard='sudoku-upd-'+latest; // 每个新版本最多自动跳一次，防循环
+    if(sessionStorage.getItem(guard))return;
+    sessionStorage.setItem(guard,'1');
+    performReload('index.html?v='+latest);
+  }catch(e){/* file:// 或离线时静默，不影响游戏 */}
+}
+
 /* ---------------- 启动：有存档续盘，否则空白未激活，等用户点新游戏 ---------------- */
 document.getElementById('appVer').textContent='v'+APP_VERSION;
 buildBoard();
 if(!loadGame())enterBlankMode();
+if(location.protocol==='http:'||location.protocol==='https:')checkVersionUpdate(); // file:// 下 fetch 会触发 CORS，双击本地文件不检查
+window.__checkVersionUpdate=checkVersionUpdate; // 测试钩子
 </script>
 </body>
 </html>
