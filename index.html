@@ -398,6 +398,22 @@ function erase(){
   pushCell(r,c);S.values[r][c]=0;S.notes[r][c]=0;
   renderAll();saveGame();
 }
+/* 同行、同列、同宫的所有格子索引（含自身，去重） */
+function peerCells(r,c){
+  const set=new Set();
+  for(let i=0;i<9;i++){set.add(r*9+i);set.add(i*9+c);}
+  const br=Math.floor(r/3)*3,bc=Math.floor(c/3)*3;
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++)set.add((br+i)*9+(bc+j));
+  return [...set];
+}
+/* 正式落子 d 后，把同行/列/宫仍为空的格子笔记里的 d 自动划掉 */
+function stripNoteFromPeers(r,c,d){
+  const bit=1<<(d-1);
+  for(const idx of peerCells(r,c)){
+    const pr=Math.floor(idx/9),pc=idx%9;
+    if(S.values[pr][pc]===0&&(S.notes[pr][pc]&bit))S.notes[pr][pc]&=~bit;
+  }
+}
 function inputDigit(d){
   if(!S||S.over||S.won)return;
   clearHintHL();
@@ -414,8 +430,9 @@ function inputDigit(d){
     pushCell(r,c);S.notes[r][c]^=(1<<(d-1));
   }else{
     if(S.values[r][c]===d)return;
-    pushCell(r,c);
+    pushBulk(); // 落子会联动刷新多格笔记，用快照保证一次撤销整体还原
     S.notes[r][c]=0;S.values[r][c]=d;
+    stripNoteFromPeers(r,c,d);
     if(d!==S.solution[r][c]){
       S.mistakes++;
       if(S.mistakes>=3){S.over=true;renderAll();showResult(false);saveGame();return;}
@@ -513,8 +530,8 @@ function applyHintFill(){
   if(!S||!S.hintHL)return;
   const {targetR:r,targetC:c,d}=S.hintHL;
   if(S.puzzle[r][c]!==0)return;
-  pushCell(r,c);
-  S.values[r][c]=d;S.notes[r][c]=0;S.hints++;
+  pushBulk(); // 提示落子同样联动刷新关联笔记，快照可整体撤销
+  S.values[r][c]=d;S.notes[r][c]=0;stripNoteFromPeers(r,c,d);S.hints++;
   clearHintHL();S.sel=[r,c];
   renderAll();checkWin();saveGame();
 }
