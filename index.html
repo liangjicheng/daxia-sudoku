@@ -86,6 +86,11 @@ header h1{font-size:19px;margin:0;letter-spacing:1px;}
 .result-line{display:flex;justify-content:space-between;padding:8px 4px;border-bottom:1px solid #eef1f5;font-size:14px;}
 .result-line b{font-variant-numeric:tabular-nums;}
 .best{font-size:12px;color:var(--green);text-align:center;margin:8px 0 0;}
+/* 未开局空白态：棋盘与操作区整体冻结，只有「新游戏」可激活 */
+.app.is-blank #board .cell{cursor:default;}
+.app.is-blank .tools .tool,.app.is-blank .digits .digit{opacity:.38;pointer-events:none;}
+.board-empty{position:absolute;inset:8px;display:none;align-items:center;justify-content:center;text-align:center;color:var(--gray);font-size:15px;line-height:1.9;background:rgba(255,255,255,.85);border-radius:6px;pointer-events:none;z-index:2;}
+.app.is-blank .board-empty{display:flex;}
 /* 提示 PIN 门禁 */
 .pin-input{width:100%;font-size:26px;letter-spacing:10px;text-align:center;padding:12px 0;border:1px solid var(--blue-line);border-radius:11px;outline:none;color:var(--ink);}
 .pin-input:focus{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft);}
@@ -115,7 +120,10 @@ header h1{font-size:19px;margin:0;letter-spacing:1px;}
       <button class="hc-btn primary" id="hcFill">填入正确数字</button>
     </div>
   </div>
-  <div class="board-wrap"><div id="board"></div></div>
+  <div class="board-wrap">
+    <div id="board"></div>
+    <div class="board-empty" id="boardEmpty">还没有开始的棋局<br>点击下方「新游戏」开始</div>
+  </div>
 
   <div class="tools">
     <button class="tool" id="tUndo"><span class="ico">↶</span>撤销</button>
@@ -210,7 +218,8 @@ header h1{font-size:19px;margin:0;letter-spacing:1px;}
 <script>
 "use strict";
 /* 应用版本号：单一数据源，后续按 0.01 递增（1.01、1.02…），标题与存档共用 */
-const APP_VERSION='1.02';
+const APP_VERSION='1.03';
+/* 1.03：首次进入（无存档）为空白未激活棋盘，点新游戏才开局；有存档仍自动续盘 */
 /* ---------------- 数独核心：生成/求解 ---------------- */
 const N=9;
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
@@ -280,6 +289,27 @@ const LEVELS=[
 let S=null; // 当前局
 const SAVE_KEY='daxia-sudoku-v1';
 const BEST_KEY='daxia-sudoku-best-v1';
+/* 未开局：无存档时进入空白未激活态，只有点「新游戏」生成题目后才激活 */
+function renderBlank(){
+  document.getElementById('lvlTag').textContent='未开始';
+  document.getElementById('stTime').textContent='00:00';
+  document.getElementById('stErr').textContent='0/3';
+  document.getElementById('stHint').textContent='0';
+  document.getElementById('tNote').classList.remove('on');
+  for(let r=0;r<9;r++)for(let c=0;c<9;c++){
+    const el=cellEls[r][c];el.className='cell';el.innerHTML='';
+  }
+  document.querySelectorAll('.digit').forEach(b=>{
+    b.classList.remove('done');
+    const l=b.querySelector('.left');if(l)l.textContent='9';
+  });
+}
+function enterBlankMode(){
+  S=null;
+  document.querySelector('.app').classList.add('is-blank');
+  const card=document.getElementById('hintCard');if(card)card.classList.remove('show');
+  renderBlank();
+}
 function newGame(levelIdx){
   const lvl=LEVELS[levelIdx];
   const {puzzle,solution}=makePuzzle(lvl.clues);
@@ -293,15 +323,17 @@ function newGame(levelIdx){
     startAt:Date.now(), elapsedBase:0, timerOn:true,
     undoStack:[],
   };
+  document.querySelector('.app').classList.remove('is-blank');
   closeMasks();buildBoard();renderAll();startTimer();saveGame();
 }
-function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}}
+function saveGame(){if(!S)return;try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}}
 function loadGame(){
   try{
     const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;
     const d=JSON.parse(raw);
     if(!d||!d.values||!d.solution)return false;
     S=d;S.timerOn=!S.over&&!S.won;
+    document.querySelector('.app').classList.remove('is-blank');
     buildBoard();renderAll();startTimer();
     if(S.over||S.won)showResult(S.won&&!S.over);
     return true;
@@ -341,6 +373,7 @@ function startTimer(){
 }
 function currentElapsed(){return S?Date.now()-S.startAt:0;}
 function renderAll(){
+  if(!S){renderBlank();return;}
   document.getElementById('lvlTag').textContent=LEVELS[S.levelIdx].name;
   document.getElementById('stErr').textContent=S.mistakes+'/3';
   document.getElementById('stHint').textContent=S.hints;
@@ -390,7 +423,7 @@ function renderAll(){
     }
   }
 }
-function select(r,c){if(S.over||S.won)return;clearHintHL();S.sel=[r,c];renderAll();}
+function select(r,c){if(!S||S.over||S.won)return;clearHintHL();S.sel=[r,c];renderAll();}
 
 /* ---------------- 操作与撤销 ---------------- */
 function pushCell(r,c){
@@ -664,10 +697,10 @@ document.addEventListener('keydown',e=>{
   else if(e.key.toLowerCase()==='z'){undo();}
 });
 
-/* ---------------- 启动：读档否则开新局 ---------------- */
+/* ---------------- 启动：有存档续盘，否则空白未激活，等用户点新游戏 ---------------- */
 document.getElementById('appVer').textContent='v'+APP_VERSION;
 buildBoard();
-if(!loadGame())newGame(0);
+if(!loadGame())enterBlankMode();
 </script>
 </body>
 </html>
