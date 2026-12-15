@@ -86,6 +86,10 @@ header h1{font-size:19px;margin:0;letter-spacing:1px;}
 .result-line{display:flex;justify-content:space-between;padding:8px 4px;border-bottom:1px solid #eef1f5;font-size:14px;}
 .result-line b{font-variant-numeric:tabular-nums;}
 .best{font-size:12px;color:var(--green);text-align:center;margin:8px 0 0;}
+/* 提示 PIN 门禁 */
+.pin-input{width:100%;font-size:26px;letter-spacing:10px;text-align:center;padding:12px 0;border:1px solid var(--blue-line);border-radius:11px;outline:none;color:var(--ink);}
+.pin-input:focus{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft);}
+.pin-err{color:var(--red);font-size:13px;text-align:center;min-height:18px;margin:8px 0 0;}
 @media(max-width:360px){.tool{font-size:11px;}.tool .ico{font-size:17px;}}
 </style>
 </head>
@@ -149,7 +153,7 @@ header h1{font-size:19px;margin:0;letter-spacing:1px;}
       <li><b>擦除</b>：清空选中格的数字或笔记。</li>
       <li><b>笔记</b>：开启后点数字是在格内标记候选数，再点一次取消。</li>
       <li><b>一键笔记</b>：按当前盘面为所有空格自动填入候选数。</li>
-      <li><b>提示</b>：智能推理——先用唯一候选数、宫/行/列摒除等真实解法定位一步，<b>高亮相关的行、列、宫与目标格</b>，卡片写明用的是哪种解法和推理原因；点「学习这个解法」可看图文说明，点「填入正确数字」才落子（计 1 次提示）。</li>
+      <li><b>提示</b>：为防止过度依赖，点提示需先输入 4 位 PIN（当天月日，如 12 月 15 日为 1215，1 月 1 日为 0101）；输错无法使用，输对后本次打开页面期间不再重复验证。提示用唯一候选数、宫/行/列摒除等真实解法，<b>高亮相关的行、列、宫与目标格</b>，卡片写明解法与推理原因；点「学习这个解法」可看图文说明，点「填入正确数字」才落子（计 1 次提示）。</li>
       <li>下方数字键显示该数字还剩几个没填，填满后自动变灰。</li>
     </ul>
     <h3>常用解题技巧</h3>
@@ -173,6 +177,20 @@ header h1{font-size:19px;margin:0;letter-spacing:1px;}
     <div class="close-row"><button class="btn primary" data-close>明白了</button></div>
   </div>
 </div>
+<!-- 提示功能 PIN 门禁 -->
+<div class="mask" id="mHintPin">
+  <div class="card" style="max-width:320px;">
+    <h2>提示功能验证</h2>
+    <p style="font-size:13px;color:var(--gray);text-align:center;margin:0 0 14px;">请输入 4 位 PIN 码后才能使用提示</p>
+    <input id="hintPin" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••">
+    <p class="pin-err" id="hintPinErr"></p>
+    <div style="display:flex;gap:8px;margin-top:6px;">
+      <button class="btn ghost" data-close>取消</button>
+      <button class="btn primary" id="hintPinOk">确认</button>
+    </div>
+  </div>
+</div>
+
 <!-- 结算 -->
 <div class="mask" id="mResult">
   <div class="card">
@@ -192,7 +210,7 @@ header h1{font-size:19px;margin:0;letter-spacing:1px;}
 <script>
 "use strict";
 /* 应用版本号：单一数据源，后续按 0.01 递增（1.01、1.02…），标题与存档共用 */
-const APP_VERSION='1.01';
+const APP_VERSION='1.02';
 /* ---------------- 数独核心：生成/求解 ---------------- */
 const N=9;
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
@@ -532,6 +550,35 @@ function hint(){
   document.getElementById('hintCard').classList.add('show');
   renderAll();saveGame();
 }
+/* ---------------- 提示功能 PIN 门禁（当天 MMDD，会话内解锁一次） ---------------- */
+let hintUnlocked=false;
+function todayPin(){
+  const d=new Date();
+  return String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+}
+function openHintPin(){
+  if(!S||S.over||S.won)return;
+  if(hintUnlocked){hint();return;}
+  const mask=document.getElementById('mHintPin');
+  const input=document.getElementById('hintPin');
+  const err=document.getElementById('hintPinErr');
+  input.value='';err.textContent='';
+  mask.classList.add('show');
+  setTimeout(()=>input.focus(),60);
+}
+function submitHintPin(){
+  const input=document.getElementById('hintPin');
+  const err=document.getElementById('hintPinErr');
+  const v=input.value.trim();
+  if(v===todayPin()){
+    hintUnlocked=true;
+    document.getElementById('mHintPin').classList.remove('show');
+    hint();
+  }else{
+    err.textContent='PIN 码错误，无法打开提示功能';
+    input.value='';input.focus();
+  }
+}
 function applyHintFill(){
   if(!S||!S.hintHL)return;
   const {targetR:r,targetC:c,d}=S.hintHL;
@@ -593,7 +640,9 @@ document.getElementById('tUndo').addEventListener('click',undo);
 document.getElementById('tErase').addEventListener('click',erase);
 document.getElementById('tNote').addEventListener('click',()=>{if(S){S.noteMode=!S.noteMode;renderAll();saveGame();}});
 document.getElementById('tAutoNote').addEventListener('click',autoNotes);
-document.getElementById('tHint').addEventListener('click',hint);
+document.getElementById('tHint').addEventListener('click',openHintPin);
+document.getElementById('hintPinOk').addEventListener('click',submitHintPin);
+document.getElementById('hintPin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitHintPin();}});
 document.getElementById('hcFill').addEventListener('click',applyHintFill);
 document.getElementById('hcLearn').addEventListener('click',()=>{if(S&&S.hintHL)openMethod(S.hintHL.method);});
 document.getElementById('hcClose').addEventListener('click',()=>{clearHintHL();renderAll();});
@@ -611,7 +660,7 @@ document.addEventListener('keydown',e=>{
     select(r,c);e.preventDefault();
   }else if(e.key==='Backspace'||e.key==='Delete'){erase();}
   else if(e.key.toLowerCase()==='n'){S.noteMode=!S.noteMode;renderAll();}
-  else if(e.key.toLowerCase()==='h'){hint();}
+  else if(e.key.toLowerCase()==='h'){openHintPin();}
   else if(e.key.toLowerCase()==='z'){undo();}
 });
 
