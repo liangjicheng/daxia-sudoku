@@ -15,6 +15,7 @@ html,body{margin:0;padding:0;background:var(--bg);font-family:"Microsoft YaHei",
 .app{max-width:480px;margin:0 auto;padding:10px 12px 22px;user-select:none;}
 header{display:flex;align-items:center;justify-content:space-between;padding:6px 2px 10px;}
 header h1{font-size:19px;margin:0;letter-spacing:1px;}
+.ver{font-size:11px;font-weight:400;color:var(--gray);margin-left:6px;letter-spacing:0;vertical-align:middle;}
 .lvl-tag{font-size:12px;color:#fff;background:var(--blue);border-radius:10px;padding:2px 10px;}
 .stats{display:flex;gap:8px;margin-bottom:10px;}
 .stat{flex:1;background:#fff;border-radius:10px;padding:7px 4px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.06);}
@@ -88,7 +89,7 @@ header h1{font-size:19px;margin:0;letter-spacing:1px;}
 <body>
 <div class="app">
   <header>
-    <h1>大虾数独</h1>
+    <h1>大虾数独<span class="ver" id="appVer"></span></h1>
     <span class="lvl-tag" id="lvlTag">简单</span>
   </header>
   <div class="stats">
@@ -187,6 +188,8 @@ header h1{font-size:19px;margin:0;letter-spacing:1px;}
 
 <script>
 "use strict";
+/* 应用版本号：单一数据源，后续按 0.01 递增（1.01、1.02…），标题与存档共用 */
+const APP_VERSION='1.00';
 /* ---------------- 数独核心：生成/求解 ---------------- */
 const N=9;
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
@@ -610,6 +613,7 @@ document.addEventListener('keydown',e=>{
 });
 
 /* ---------------- 启动：读档否则开新局 ---------------- */
+document.getElementById('appVer').textContent='v'+APP_VERSION;
 buildBoard();
 if(!loadGame())newGame(0);
 </script>
