@@ -27,9 +27,12 @@ header h1{font-size:19px;margin:0;letter-spacing:1px;}
 .cell.given{color:var(--ink);}
 .cell.user{color:var(--blue);}
 .cell.wrong{color:var(--red);background:var(--red-soft)!important;}
-.cell.hl{background:var(--blue-soft);}
-.cell.hl-same{background:#d6e4fd;}
-.cell.sel{background:#b9d0fb!important;box-shadow:inset 0 0 0 2px var(--blue);}
+.cell.hl{background:#eef3fe;}
+.cell.hl-same{background:#a8c6f8;color:#16409e;}
+.cell.hl-same.user{color:#16409e;}
+.cell.sel{background:var(--blue)!important;color:#fff!important;box-shadow:inset 0 0 0 2px #1c4fb8;}
+/* 错误格优先级最高：即使被选中也保持红底，选中用红色描边表达 */
+.cell.wrong.sel{background:var(--red-soft)!important;color:var(--red)!important;box-shadow:inset 0 0 0 2px var(--red);}
 /* 提示推理高亮（琥珀色系，区别于选中蓝色） */
 .cell.hint-line{background:#fff1d1;}
 .cell.hint-box{background:#ffe2a8;}
@@ -189,7 +192,7 @@ header h1{font-size:19px;margin:0;letter-spacing:1px;}
 <script>
 "use strict";
 /* 应用版本号：单一数据源，后续按 0.01 递增（1.01、1.02…），标题与存档共用 */
-const APP_VERSION='1.00';
+const APP_VERSION='1.01';
 /* ---------------- 数独核心：生成/求解 ---------------- */
 const N=9;
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
