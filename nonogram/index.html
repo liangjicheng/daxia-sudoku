@@ -569,7 +569,7 @@ header h1{font-size:19px;margin:0;letter-spacing:1px;}
 })(typeof window !== 'undefined' ? window : globalThis);
 
 "use strict";
-const APP_VERSION='1.02';
+const APP_VERSION='1.03';
 const E=window.NonogramEngine, PATTERNS=window.NonogramPatterns.PATTERNS, G=window.NonogramGenerator;
 const SAVE_KEY='daxia-nonogram-v1';
 const SETTINGS_KEY='daxia-nonogram-settings-v1';
@@ -635,7 +635,7 @@ function active(){return S&&!S.over&&!S.won;}
 function currentElapsed(){return S?S.elapsedMs+(active()?Date.now()-S.tickAt:0):0;}
 function checkpoint(){if(S&&active()){const now=Date.now();S.elapsedMs+=now-S.tickAt;S.tickAt=now;}}
 function saveGame(){if(!S)return;checkpoint();try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}}
-function startTimer(){if(window.__ngTimer)clearInterval(window.__ngTimer);window.__ngTimer=setInterval(()=>{if(S)document.getElementById('stTime').textContent=fmt(currentElapsed());},500);}
+function startTimer(){if(window.__ngTimer)clearInterval(window.__ngTimer);window.__ngTimer=setInterval(()=>{if(S){document.getElementById('stTime').textContent=fmt(currentElapsed());if(active()&&isSolved())checkWin();}},500);}
 function loadGame(){
   try{
     const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;
@@ -644,7 +644,8 @@ function loadGame(){
     S=d;S.tickAt=Date.now();S.hintHL=null;
     document.getElementById('app').classList.remove('is-blank');
     buildGrid(S.n,S.rowClues,S.colClues);renderAll();startTimer();
-    if(S.over||S.won)setTimeout(()=>showResult(S.won),250);
+    if(S.over||S.won)showResult(S.won);
+    else if(isSolved())checkWin(); // 旧版本可能已完成但漏了结算，恢复时立即补判
     return true;
   }catch(e){return false;}
 }
@@ -819,6 +820,7 @@ gridEl.addEventListener('contextmenu',e=>{
 });
 gridEl.addEventListener('pointerdown',e=>{
   if(!S||!active())return;
+  if(gesture){endGesture();if(!S||!active())return;} // 上一笔若丢失 pointerup，先补结算，避免覆盖其完成状态
   if(e.button!==0&&e.pointerType==='mouse')return;
   const cell=e.target.closest('.cell');if(!cell)return;
   e.preventDefault();
@@ -852,13 +854,19 @@ document.addEventListener('pointerup',endGesture);
 document.addEventListener('pointercancel',endGesture);
 
 /* ---------- 胜利与结算 ---------- */
-function checkWin(){
+function isSolved(){
+  if(!S)return false;
   const n=S.n;
   for(let r=0;r<n;r++)for(let c=0;c<n;c++){
-    const filled=S.states[r][c]===1;
-    if(filled!==(S.solution[r][c]===1))return false;
+    if((S.states[r][c]===1)!==(S.solution[r][c]===1))return false;
   }
-  checkpoint();S.won=true;
+  return true;
+}
+function checkWin(){
+  if(!S||S.over||S.won)return false;
+  if(!isSolved())return false;
+  const n=S.n;
+  checkpoint();S.won=true;gesture=null;
   for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(S.solution[r][c]===0&&S.states[r][c]===0)S.states[r][c]=2;
   clearHintHL();renderAll();saveGame();showResult(true);return true;
 }
@@ -1025,8 +1033,16 @@ document.addEventListener('keydown',e=>{
   else if(e.key.toLowerCase()==='x'){discreteMutation(()=>{S.states[r][c]=S.states[r][c]===2?0:2;});}
   else if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();eraseSelected();}
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden){checkpoint();saveGame();}});
-window.addEventListener('pagehide',()=>{if(S){checkpoint();saveGame();}});
+function flushPendingGesture(){
+  if(gesture)endGesture();
+  else if(S&&active()&&isSolved())checkWin();
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){flushPendingGesture();if(S)saveGame();}
+  else if(S&&active()&&isSolved())checkWin();
+});
+window.addEventListener('pagehide',()=>{flushPendingGesture();if(S){checkpoint();saveGame();}});
+window.addEventListener('blur',()=>{if(gesture)endGesture();});
 
 /* ---------- 版本自愈 ---------- */
 function performReload(url){location.replace(url);}
