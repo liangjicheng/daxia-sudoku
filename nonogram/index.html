@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>大虾数织</title>
+<style>
+:root{
+  --blue:#2f6fed; --blue-soft:#e8f0fe; --blue-line:#c7d9fb;
+  --teal:#177a6d; --teal-soft:#e6f4f1;
+  --ink:#1f2733; --gray:#6b7686; --line:#d6dde7; --line-thick:#3c4a5e;
+  --red:#d93025; --red-soft:#fce8e6; --green:#1e8e5a; --bg:#f4f6fa;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:var(--bg);font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:var(--ink);}
+.app{max-width:520px;margin:0 auto;padding:10px 12px 22px;user-select:none;-webkit-user-select:none;}
+header{display:flex;align-items:center;justify-content:space-between;padding:6px 2px 10px;}
+header h1{font-size:19px;margin:0;letter-spacing:1px;}
+.ver{font-size:11px;font-weight:400;color:var(--gray);margin-left:6px;letter-spacing:0;vertical-align:middle;}
+.lvl-tag{font-size:12px;color:#fff;background:var(--teal);border-radius:10px;padding:2px 10px;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.stats{display:flex;gap:8px;margin-bottom:10px;}
+.stat{flex:1;background:#fff;border-radius:10px;padding:7px 4px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.06);}
+.stat .k{font-size:11px;color:var(--gray);}
+.stat .v{font-size:16px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums;}
+.hint-card{display:none;background:#fff8ec;border:1px solid #f0c674;border-radius:12px;padding:11px 13px;margin:0 0 10px;font-size:13px;}
+.hint-card.show{display:block;}
+.hint-card .hc-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;}
+.hint-card .hc-method{font-weight:700;color:#b26a00;font-size:14px;}
+.hint-card .hc-x{border:none;background:none;font-size:16px;color:#999;cursor:pointer;line-height:1;padding:0 2px;}
+.hint-card .hc-reason{color:#4a3a1a;line-height:1.6;margin-bottom:8px;}
+.hint-card .hc-actions{display:flex;gap:8px;}
+.hint-card .hc-btn{border:1px solid #e8a93d;background:#fff;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;color:#b26a00;cursor:pointer;}
+.hint-card .hc-btn.primary{background:#f5a623;color:#fff;border-color:#f5a623;}
+
+.board-wrap{position:relative;background:#fff;border-radius:12px;padding:8px;box-shadow:0 2px 10px rgba(0,0,0,.08);}
+#grid{display:grid;width:100%;touch-action:none;}
+.cell{position:relative;background:#fff;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;aspect-ratio:1/1;min-width:0;}
+.cell.bold-r{border-right:2px solid var(--line-thick);}
+.cell.bold-b{border-bottom:2px solid var(--line-thick);}
+.cell.edge-r{border-right:2px solid var(--line-thick);}
+.cell.edge-b{border-bottom:2px solid var(--line-thick);}
+.cell[data-c="0"]{border-left:2px solid var(--line-thick);}
+.cell[data-r="0"]{border-top:2px solid var(--line-thick);}
+.cell .fill{width:64%;height:64%;border-radius:2px;background:#2b3a4a;pointer-events:none;}
+.cell .cross{color:#9aa6b5;font-size:clamp(12px,3.6vw,20px);line-height:1;pointer-events:none;}
+.cell.hl{background:#eef3fe;}
+.cell.sel{background:var(--blue-soft)!important;box-shadow:inset 0 0 0 2px var(--blue);z-index:1;}
+.cell.wrong{background:var(--red-soft)!important;}
+.cell.wrong .fill{background:var(--red);}
+.cell.hint-line{background:#fff1d1;}
+.cell.hint-target{background:#ffb74d!important;box-shadow:inset 0 0 0 2px #e8890c;animation:pulse 1.1s ease-in-out 2;}
+@keyframes pulse{0%,100%{filter:brightness(1);}50%{filter:brightness(1.15);}}
+.clue{display:flex;align-items:center;justify-content:center;font-size:clamp(9px,2.5vw,12px);color:#465365;font-variant-numeric:tabular-nums;line-height:1.1;padding:1px;min-width:0;}
+.clue.rn{justify-content:flex-end;padding-right:5px;}
+.clue.cn{align-items:flex-end;padding-bottom:3px;}
+.clue.done{color:#b6bfca;text-decoration:line-through;}
+.clue-band-r{border-right:2px solid var(--line-thick);}
+.clue-band-c{border-bottom:2px solid var(--line-thick);}
+.board-empty{position:absolute;inset:8px;display:none;align-items:center;justify-content:center;text-align:center;color:var(--gray);font-size:15px;line-height:1.9;background:rgba(255,255,255,.9);border-radius:6px;pointer-events:none;z-index:3;}
+.app.is-blank .board-empty{display:flex;}
+.app.is-blank .tools,.app.is-blank .modes{opacity:.38;pointer-events:none;}
+.app.is-blank .cell{cursor:default;}
+
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 9px;}
+.mode{background:#fff;border:1.5px solid var(--blue-line);border-radius:10px;padding:10px 0;font-size:14px;font-weight:600;color:var(--blue);cursor:pointer;}
+.mode.on{background:var(--blue);border-color:var(--blue);color:#fff;}
+.mode#mCross.on{background:var(--teal);border-color:var(--teal);}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:10px;}
+.tool{background:#fff;border:none;border-radius:10px;padding:8px 0;font-size:12px;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;}
+.tool .ico{font-size:18px;line-height:1;}
+.tool:active{transform:scale(.95);}
+.bottom{display:flex;gap:8px;margin-top:12px;}
+.btn{flex:1;border:none;border-radius:10px;padding:11px 0;font-size:14px;font-weight:600;cursor:pointer;}
+.btn.primary{background:var(--blue);color:#fff;}
+.btn.ghost{background:#fff;color:var(--gray);box-shadow:0 1px 3px rgba(0,0,0,.08);}
+
+.mask{position:fixed;inset:0;background:rgba(20,28,40,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:24px;}
+.mask.show{display:flex;}
+.card{background:#fff;border-radius:16px;padding:22px;width:100%;max-width:400px;max-height:86vh;overflow:auto;}
+.card h2{margin:0 0 14px;font-size:18px;text-align:center;}
+.card h3{font-size:13px;color:var(--teal);margin:14px 0 7px;}
+.lvl-grid{display:grid;gap:9px;}
+.lvl-btn{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--blue-line);background:var(--blue-soft);border-radius:11px;padding:12px 14px;cursor:pointer;text-align:left;}
+.lvl-btn .name{font-weight:700;font-size:14px;}
+.lvl-btn .meta{font-size:11px;color:var(--gray);}
+.pattern-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.pbtn{border:1px solid #cfe3de;background:var(--teal-soft);border-radius:10px;padding:9px 10px;cursor:pointer;text-align:left;font-size:13px;color:#145c53;}
+.pbtn small{display:block;font-size:10px;color:#5f7d78;margin-top:2px;}
+.pbtn.done{border-color:#9ccfbe;}
+.pbtn.done .pname::after{content:" 已完成";font-size:9px;color:var(--green);}
+.rand-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.rand-btn{border:1px solid var(--blue-line);background:var(--blue-soft);border-radius:10px;padding:10px 0;font-size:13px;font-weight:600;color:var(--blue);cursor:pointer;}
+.opts{display:flex;gap:14px;flex-wrap:wrap;background:#f7f9fc;border-radius:10px;padding:9px 12px;font-size:12px;color:#465365;}
+.opts label{display:flex;align-items:center;gap:5px;cursor:pointer;}
+.help h3{font-size:14px;margin:14px 0 5px;color:var(--blue);}
+.help p,.help li{font-size:13px;line-height:1.65;color:#374151;}
+.help ul{padding-left:20px;margin:4px 0;}
+.close-row{margin-top:16px;}
+.result-line{display:flex;justify-content:space-between;padding:8px 4px;border-bottom:1px solid #eef1f5;font-size:14px;}
+.result-line b{font-variant-numeric:tabular-nums;}
+.best{font-size:12px;color:var(--green);text-align:center;margin:8px 0 0;}
+.pin-input{width:100%;font-size:26px;letter-spacing:10px;text-align:center;padding:12px 0;border:1px solid var(--blue-line);border-radius:11px;outline:none;color:var(--ink);}
+.pin-input:focus{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft);}
+.pin-err{color:var(--red);font-size:13px;text-align:center;min-height:18px;margin:8px 0 0;}
+@media(max-width:360px){.tool{font-size:11px;}.clue{font-size:9px;}.app{padding-left:9px;padding-right:9px;}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header>
+    <h1>大虾数织<span class="ver" id="appVer"></span></h1>
+    <span class="lvl-tag" id="lvlTag">未开始</span>
+  </header>
+  <div class="stats">
+    <div class="stat"><div class="k">用时</div><div class="v" id="stTime">00:00</div></div>
+    <div class="stat"><div class="k">错误</div><div class="v" id="stErr">0</div></div>
+    <div class="stat"><div class="k">提示</div><div class="v" id="stHint">0</div></div>
+  </div>
+  <div class="hint-card" id="hintCard">
+    <div class="hc-top"><span class="hc-method" id="hcMethod"></span><button class="hc-x" id="hcClose" title="关闭">×</button></div>
+    <div class="hc-reason" id="hcReason"></div>
+    <div class="hc-actions">
+      <button class="hc-btn" id="hcLearn">学习这个技巧</button>
+      <button class="hc-btn primary" id="hcFill">按提示标记</button>
+    </div>
+  </div>
+  <div class="board-wrap">
+    <div id="grid"></div>
+    <div class="board-empty" id="boardEmpty">还没有开始的棋局<br>点击下方「新游戏」开始</div>
+  </div>
+
+  <div class="modes">
+    <button class="mode on" id="mFill">■ 实心</button>
+    <button class="mode" id="mCross">× 排除</button>
+  </div>
+  <div class="tools">
+    <button class="tool" id="tUndo"><span class="ico">↶</span>撤销</button>
+    <button class="tool" id="tErase"><span class="ico">⌫</span>擦除</button>
+    <button class="tool" id="tHint"><span class="ico">💡</span>提示</button>
+    <button class="tool" id="tRestart"><span class="ico">↻</span>重开</button>
+  </div>
+  <div class="bottom">
+    <button class="btn ghost" id="bHelp">玩法技巧</button>
+    <button class="btn primary" id="bNew">新游戏</button>
+  </div>
+</div>
+
+<div class="mask" id="mNew">
+  <div class="card">
+    <h2>新游戏</h2>
+    <div class="opts">
+      <label><input type="checkbox" id="optAuto" checked> 自动补叉</label>
+      <label><input type="checkbox" id="optChallenge"> 3 错判负</label>
+    </div>
+    <h3>图案关卡（完成后收集）</h3>
+    <div class="pattern-grid" id="patternList"></div>
+    <h3>随机谜题（每局唯一解）</h3>
+    <div class="rand-row">
+      <button class="rand-btn" data-n="5">5×5</button>
+      <button class="rand-btn" data-n="10">10×10</button>
+      <button class="rand-btn" data-n="15">15×15</button>
+    </div>
+    <div class="close-row"><button class="btn ghost" data-close>取消</button></div>
+  </div>
+</div>
+
+<div class="mask" id="mHelp">
+  <div class="card help">
+    <h2>玩法与技巧</h2>
+    <h3>基本规则</h3>
+    <p>每行左侧、每列上方的数字，表示这一行/列中连续实心块的长度和顺序。例如「2 1」表示先有连续 2 格实心，至少空 1 格后，再有 1 格实心。把所有应填的格子涂满即可完成；不确定的格子标「×」帮助推理。</p>
+    <h3>操作</h3>
+    <ul>
+      <li>选择「实心」或「排除」模式后，点按或按住拖动可连续标记；再次点同一状态可擦回空白。</li>
+      <li>电脑上右键可快速标叉；方向键移动，空格/F 填实心，X 标叉，Backspace 擦除，Z 撤销，H 提示。</li>
+      <li>撤销按一次操作整体回退，包括拖动和自动补叉；错误计数不会因撤销减少。</li>
+      <li>错误的实心格会标红并计数。休闲模式不判负；挑战模式累计 3 错判负。错误的叉不计入错误。</li>
+    </ul>
+    <h3>常用技巧</h3>
+    <ul>
+      <li><b>满数行/列</b>：线索总和加上必要间隔恰好等于长度时，排列唯一，可直接填。</li>
+      <li><b>重叠法</b>：如 10 格中放连续 6 格，无论怎么放，中间 2 格必定实心。</li>
+      <li><b>边界与块组合</b>：从贴边的长块入手；多个数字的最小占位接近总行宽时，可确定若干位置。</li>
+      <li><b>线索勾稽</b>：行列互相约束，某行确定的格子会成为列的已知条件，交替推进。</li>
+    </ul>
+    <p style="font-size:12px;color:var(--gray)">提示需输入当天 4 位 PIN（月日，如 12 月 16 日为 1216，1 月 1 日为 0101），本次页面打开期间只需验证一次。纯前端 PIN 只是防滥用摩擦，并非密码学保护。</p>
+    <div class="close-row"><button class="btn primary" data-close>知道了</button></div>
+  </div>
+</div>
+
+<div class="mask" id="mMethod">
+  <div class="card help">
+    <h2 id="mMethodTitle">技巧说明</h2>
+    <div id="mMethodBody"></div>
+    <div class="close-row"><button class="btn primary" data-close>明白了</button></div>
+  </div>
+</div>
+
+<div class="mask" id="mHintPin">
+  <div class="card" style="max-width:320px;">
+    <h2>提示功能验证</h2>
+    <p style="font-size:13px;color:var(--gray);text-align:center;margin:0 0 14px;">请输入 4 位 PIN 码后才能使用提示</p>
+    <input id="hintPin" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••">
+    <p class="pin-err" id="hintPinErr"></p>
+    <div style="display:flex;gap:8px;margin-top:6px;">
+      <button class="btn ghost" data-close>取消</button>
+      <button class="btn primary" id="hintPinOk">确认</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="mResult">
+  <div class="card">
+    <h2 id="rTitle">完成！</h2>
+    <div class="result-line"><span>图案</span><b id="rName"></b></div>
+    <div class="result-line"><span>用时</span><b id="rTime"></b></div>
+    <div class="result-line"><span>错误</span><b id="rErr"></b></div>
+    <div class="result-line"><span>提示</span><b id="rHint"></b></div>
+    <p class="best" id="rBest"></p>
+    <div class="close-row" style="display:flex;gap:8px;">
+      <button class="btn ghost" data-close>再看一眼</button>
+      <button class="btn primary" id="rAgain">再来一局</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* 大虾数织纯逻辑引擎：Node 单测与浏览器共用，无 DOM 依赖 */
+(function (global) {
+  'use strict';
+
+  function lineClues(line) {
+    const out = [];
+    let run = 0;
+    for (const v of line) {
+      if (v) run++;
+      else if (run) { out.push(run); run = 0; }
+    }
+    if (run) out.push(run);
+    return out;
+  }
+
+  function cluesFromGrid(grid) {
+    const n = grid.length;
+    const rows = grid.map(row => lineClues(row));
+    const cols = [];
+    for (let c = 0; c < n; c++) {
+      const col = [];
+      for (let r = 0; r < n; r++) col.push(grid[r][c] ? 1 : 0);
+      cols.push(lineClues(col));
+    }
+    return { rows, cols };
+  }
+
+  const optionCache = new Map();
+  function clueKey(n, clues) { return n + ':' + clues.join(','); }
+
+  /* 枚举长度 n 的行/列在给定线索下的所有合法填法，返回位掩码（bit c = 第 c 格实心） */
+  function lineOptions(n, clues) {
+    const key = clueKey(n, clues);
+    if (optionCache.has(key)) return optionCache.get(key);
+    const res = [];
+    const k = clues.length;
+    if (k === 0) { res.push(0); optionCache.set(key, res); return res; }
+    function rec(i, pos, mask) {
+      if (i === k) { res.push(mask); return; }
+      const len = clues[i];
+      let rem = 0;
+      for (let j = i + 1; j < k; j++) rem += clues[j] + 1;
+      const maxStart = n - len - rem;
+      for (let s = pos; s <= maxStart; s++) {
+        let m = mask;
+        for (let b = 0; b < len; b++) m |= 1 << (s + b);
+        rec(i + 1, s + len + 1, m);
+      }
+    }
+    rec(0, 0, 0);
+    optionCache.set(key, res);
+    return res;
+  }
+
+  function bitAt(mask, c) { return (mask >> c) & 1; }
+
+  /* 已知值：-1 未知，0 必空，1 必填；过滤与已知矛盾的候选 */
+  function filterOptions(options, known) {
+    return options.filter(mask => {
+      for (let c = 0; c < known.length; c++) {
+        if (known[c] < 0) continue;
+        if (bitAt(mask, c) !== known[c]) return false;
+      }
+      return true;
+    });
+  }
+
+  function forcedValues(dom, n) {
+    const known = new Array(n).fill(-1);
+    if (!dom.length) return known;
+    for (let c = 0; c < n; c++) {
+      let all1 = true, any1 = false;
+      for (const mask of dom) {
+        const b = bitAt(mask, c);
+        if (b) any1 = true; else all1 = false;
+      }
+      if (all1) known[c] = 1;
+      else if (!any1) known[c] = 0;
+    }
+    return known;
+  }
+
+  function cloneDomains(domains) { return domains.map(d => d.slice()); }
+
+  /* 约束传播：行列域互相过滤。返回 false = 矛盾 */
+  function propagate(n, rowDom, colDom) {
+    let changed = true;
+    while (changed) {
+      changed = false;
+      const known = Array.from({ length: n }, () => new Array(n).fill(-1));
+      for (let r = 0; r < n; r++) {
+        const k = forcedValues(rowDom[r], n);
+        for (let c = 0; c < n; c++) {
+          if (k[c] < 0) continue;
+          if (known[r][c] >= 0 && known[r][c] !== k[c]) return false;
+          known[r][c] = k[c];
+        }
+      }
+      for (let c = 0; c < n; c++) {
+        const k = forcedValues(colDom[c], n);
+        for (let r = 0; r < n; r++) {
+          if (k[r] < 0) continue;
+          if (known[r][c] >= 0 && known[r][c] !== k[r]) return false;
+          known[r][c] = k[r];
+        }
+      }
+      for (let r = 0; r < n; r++) {
+        const before = rowDom[r].length;
+        rowDom[r] = rowDom[r].filter(mask => {
+          for (let c = 0; c < n; c++) {
+            if (known[r][c] >= 0 && bitAt(mask, c) !== known[r][c]) return false;
+          }
+          return true;
+        });
+        if (!rowDom[r].length) return false;
+        if (rowDom[r].length !== before) changed = true;
+      }
+      for (let c = 0; c < n; c++) {
+        const before = colDom[c].length;
+        colDom[c] = colDom[c].filter(mask => {
+          for (let r = 0; r < n; r++) {
+            if (known[r][c] >= 0 && bitAt(mask, r) !== known[r][c]) return false;
+          }
+          return true;
+        });
+        if (!colDom[c].length) return false;
+        if (colDom[c].length !== before) changed = true;
+      }
+    }
+    return true;
+  }
+
+  function maskToRow(mask, n) {
+    const row = new Array(n);
+    for (let c = 0; c < n; c++) row[c] = bitAt(mask, c);
+    return row;
+  }
+
+  /* 求解并计数，达到 limit 即停；返回 {count, solution, solutions} */
+  function solve(n, rowClues, colClues, limit) {
+    limit = limit || 2;
+    const initialRows = rowClues.map(cl => lineOptions(n, cl));
+    const initialCols = colClues.map(cl => lineOptions(n, cl));
+    if (initialRows.some(d => !d.length) || initialCols.some(d => !d.length)) {
+      return { count: 0, solution: null };
+    }
+    let count = 0;
+    let first = null;
+
+    function search(rowDom, colDom) {
+      if (count >= limit) return;
+      if (!propagate(n, rowDom, colDom)) return;
+      let br = -1, bc = -1, bestLen = Infinity;
+      for (let r = 0; r < n; r++) {
+        if (rowDom[r].length > 1 && rowDom[r].length < bestLen) { bestLen = rowDom[r].length; br = r; bc = -1; }
+      }
+      for (let c = 0; c < n; c++) {
+        if (colDom[c].length > 1 && colDom[c].length < bestLen) { bestLen = colDom[c].length; br = -1; bc = c; }
+      }
+      if (br < 0 && bc < 0) {
+        count++;
+        if (!first) first = rowDom.map(d => maskToRow(d[0], n));
+        return;
+      }
+      const isRow = br >= 0;
+      const idx = isRow ? br : bc;
+      const options = isRow ? rowDom[idx] : colDom[idx];
+      for (const mask of options) {
+        if (count >= limit) return;
+        const nr = cloneDomains(rowDom), nc = cloneDomains(colDom);
+        if (isRow) nr[idx] = [mask]; else nc[idx] = [mask];
+        search(nr, nc);
+      }
+    }
+    search(initialRows, initialCols);
+    return { count, solution: first };
+  }
+
+  function countSolutions(n, rowClues, colClues, limit) {
+    return solve(n, rowClues, colClues, limit || 2).count;
+  }
+
+  function isUnique(n, rowClues, colClues) {
+    return countSolutions(n, rowClues, colClues, 2) === 1;
+  }
+
+  /* 依据玩家当前标记求某行/列的必定格。known: -1 未知 / 0 排除 / 1 实心 */
+  function forcedInLine(n, clues, known) {
+    const opts = filterOptions(lineOptions(n, clues), known);
+    if (!opts.length) return { ok: false, options: 0, cells: [] };
+    const cells = [];
+    for (let c = 0; c < n; c++) {
+      let all1 = true, any1 = false;
+      for (const m of opts) { if (bitAt(m, c)) any1 = true; else all1 = false; }
+      if (all1) cells.push({ index: c, value: 1 });
+      else if (!any1) cells.push({ index: c, value: 0 });
+    }
+    return { ok: true, options: opts.length, cells };
+  }
+
+  /* 自动补叉：某实心段长度已等于对应线索时，段两侧标叉；整行段序列完全吻合时其余空格全叉。
+     states: 0 未知 / 1 实心 / 2 叉。返回新增叉的下标数组。 */
+  function autoCrossLine(n, clues, states) {
+    const next = states.slice();
+    const added = [];
+    const runs = [];
+    let i = 0;
+    while (i < n) {
+      if (next[i] === 1) {
+        let j = i;
+        while (j < n && next[j] === 1) j++;
+        runs.push([i, j - 1]);
+        i = j;
+      } else i++;
+    }
+    // 完整匹配：所有实心段与线索一一对应，其余未知格全部排除
+    const exact = runs.length === clues.length && runs.every(([s, e], k) => e - s + 1 === clues[k]);
+    if (exact) {
+      for (let c = 0; c < n; c++) {
+        if (next[c] === 0) { next[c] = 2; added.push(c); }
+      }
+      return added;
+    }
+    // 逐段：只有前面的块都已与线索吻合、当前段长度也等于对应线索时，
+    // 才能确定它是第 k 块并给两端补叉；前面未完成时，后面的块身份未确定。
+    for (let k = 0; k < runs.length && k < clues.length; k++) {
+      let priorExact = true;
+      for (let j = 0; j < k; j++) {
+        if (runs[j][1] - runs[j][0] + 1 !== clues[j]) { priorExact = false; break; }
+      }
+      if (!priorExact) break;
+      const [s, e] = runs[k];
+      if (e - s + 1 !== clues[k]) continue;
+      for (const c of [s - 1, e + 1]) {
+        if (c >= 0 && c < n && next[c] === 0) { next[c] = 2; added.push(c); }
+      }
+    }
+    return added;
+  }
+
+  const api = {
+    lineClues, cluesFromGrid, lineOptions, bitAt, filterOptions,
+    solve, countSolutions, isUnique, forcedInLine, autoCrossLine,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  global.NonogramEngine = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* 首批像素图案：# 实心，. 空白。入库前由引擎验证唯一解 */
+(function (global) {
+  const PATTERNS = [
+    { id: 'heart5', name: '爱心', size: 5, theme: '生活', rows: [
+      '.#.#.', '#####', '#####', '.###.', '..#..' ] },
+    { id: 'cross5', name: '十字', size: 5, theme: '信仰', rows: [
+      '..#..', '..#..', '#####', '..#..', '..#..' ] },
+    { id: 'tree5', name: '小树', size: 5, theme: '自然', rows: [
+      '..#..', '.###.', '#####', '..#..', '..#..' ] },
+    { id: 'smile5', name: '笑脸', size: 5, theme: '生活', rows: [
+      '.###.', '#.#.#', '#...#', '#.#.#', '.###.' ] },
+
+    { id: 'cat10', name: '小猫', size: 10, theme: '动物', rows: [
+      '##......##', '###....###', '##########', '##########',
+      '##.####.##', '##########', '###..__###', '.######..#',
+      '..######..', '...####...' ] },
+    { id: 'fish10', name: '小鱼', size: 10, theme: '动物', rows: [
+      '......##..', '.....####.', '..#..#####', '.###.#####',
+      '##########', '.###.#####', '..#..#####', '.....####.',
+      '......##..', '..........' ] },
+    { id: 'house10', name: '小屋', size: 10, theme: '生活', rows: [
+      '....##....', '...####...', '..######..', '.########.',
+      '##########', '##########', '##..####..', '##..####..',
+      '##..####..', '##########' ] },
+    { id: 'boat10', name: '帆船', size: 10, theme: '生活', rows: [
+      '....##....', '....###...', '....####..', '....#####.',
+      '....######', '##########', '##########', '.########.',
+      '..######..', '...####...' ] },
+    { id: 'flower10', name: '花朵', size: 10, theme: '自然', rows: [
+      '...####...', '..######..', '.###..###.', '.########.',
+      '..######..', '...####...', '....##....', '....##....',
+      '...####...', '..##..##..' ] },
+    { id: 'cup10', name: '咖啡杯', size: 10, theme: '生活', rows: [
+      '..##..##..', '..##..##..', '########..', '##########',
+      '##########', '##########', '########..', '.######...',
+      '..####....', '##########' ] },
+
+    { id: 'dove15', name: '鸽子', size: 15, theme: '信仰', rows: [
+      '.........#####.',       '........#######',       '.......########',       '......#########',
+      '.....##########',       '.##..##########',       '##############.',       '############..#',
+      '##########.....',       '.########......',       '..######.......',       '...#####.......',
+      '....###........',       '.....#.........',       '...............'
+ ] },
+    { id: 'anchor15', name: '船锚', size: 15, theme: '信仰', rows: [
+      '......###......', '.....#####.....', '.....##.##.....', '.....#####.....',
+      '......###......', '.......#.......', '.......#.......', '.......#.......',
+      '.......#.......', '#......#......#', '##.....#.....##', '###....#....###',
+      '.####..#..####.', '..###########..', '...#########...' ] },
+  ];
+
+  const api = { PATTERNS };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  global.NonogramPatterns = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* 随机谜题生成：随机完整盘面 -> 线索 -> 唯一解校验，不唯一则重试 */
+(function (global) {
+  'use strict';
+  const E = global.NonogramEngine || (typeof require !== 'undefined' ? require('./engine.js') : null);
+
+  function randomGrid(n, density) {
+    const g = Array.from({ length: n }, () => new Array(n).fill(0));
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      g[r][c] = Math.random() < density ? 1 : 0;
+    }
+    return g;
+  }
+
+  function generateRandom(n, opts) {
+    opts = opts || {};
+    const density = opts.density || 0.55;
+    const maxAttempts = opts.maxAttempts || 40;
+    const started = Date.now();
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const solution = randomGrid(n, density);
+      // 避免整行/整列全空导致线索为 [] 的极端体验（允许少量，但不要全盘空）
+      let total = 0;
+      for (const row of solution) for (const v of row) total += v;
+      if (total < n * n * 0.25 || total > n * n * 0.8) continue;
+      const { rows, cols } = E.cluesFromGrid(solution);
+      if (rows.some(cl => cl.length === 0) || cols.some(cl => cl.length === 0)) continue;
+      if (E.isUnique(n, rows, cols)) {
+        return { solution, rowClues: rows, colClues: cols, attempts: attempt, ms: Date.now() - started };
+      }
+    }
+    return null;
+  }
+
+  const api = { generateRandom, randomGrid };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  global.NonogramGenerator = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+"use strict";
+const APP_VERSION='1.00';
+const E=window.NonogramEngine, PATTERNS=window.NonogramPatterns.PATTERNS, G=window.NonogramGenerator;
+const SAVE_KEY='daxia-nonogram-v1';
+const SETTINGS_KEY='daxia-nonogram-settings-v1';
+const BEST_KEY='daxia-nonogram-best-v1';
+const DONE_KEY='daxia-nonogram-done-v1';
+let S=null;
+let settings={autoCross:true,challenge:false};
+try{Object.assign(settings,JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'));}catch(e){}
+function saveSettings(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));}catch(e){}}
+
+const gridEl=document.getElementById('grid');
+const cellEls=[]; let rowClueEls=[], colClueEls=[];
+const clone=a=>a.map(r=>r.slice());
+const fmt=ms=>{const t=Math.floor(ms/1000);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');};
+
+/* ---------- 棋盘与线索 DOM ---------- */
+function buildGrid(n,rowClues,colClues){
+  gridEl.innerHTML='';cellEls.length=0;rowClueEls=[];colClueEls=[];
+  const R=Math.max(1,...rowClues.map(x=>x.length));
+  const C=Math.max(1,...colClues.map(x=>x.length));
+  gridEl.style.gridTemplateColumns=`repeat(${R},auto) repeat(${n},minmax(0,1fr))`;
+  gridEl.style.gridTemplateRows=`repeat(${C},auto) repeat(${n},auto)`;
+  // 左上角留白
+  const corner=document.createElement('div');
+  corner.style.gridRow=`1 / ${C+1}`;corner.style.gridColumn=`1 / ${R+1}`;
+  corner.classList.add('clue-band-r','clue-band-c');gridEl.appendChild(corner);
+  for(let r=0;r<n;r++){
+    const list=[];
+    const clues=rowClues[r]||[];
+    for(let k=0;k<clues.length;k++){
+      const d=document.createElement('div');d.className='clue rn';d.textContent=clues[k];
+      d.style.gridRowStart=C+1+r;d.style.gridColumnStart=R-clues.length+k+1;
+      if(r%5===4&&r!==n-1)d.classList.add('bold-b');
+      gridEl.appendChild(d);list.push(d);
+    }
+    rowClueEls[r]=list;
+  }
+  for(let c=0;c<n;c++){
+    const list=[];
+    const clues=colClues[c]||[];
+    for(let k=0;k<clues.length;k++){
+      const d=document.createElement('div');d.className='clue cn';d.textContent=clues[k];
+      d.style.gridRowStart=C-clues.length+k+1;d.style.gridColumnStart=R+1+c;
+      if(c%5===4&&c!==n-1)d.classList.add('bold-r');
+      gridEl.appendChild(d);list.push(d);
+    }
+    colClueEls[c]=list;
+  }
+  for(let r=0;r<n;r++){
+    cellEls[r]=[];
+    for(let c=0;c<n;c++){
+      const d=document.createElement('div');d.className='cell';d.dataset.r=r;d.dataset.c=c;
+      d.style.gridRowStart=C+1+r;d.style.gridColumnStart=R+1+c;
+      if(c%5===4&&c!==n-1)d.classList.add('bold-r');
+      if(r%5===4&&r!==n-1)d.classList.add('bold-b');
+      gridEl.appendChild(d);cellEls[r][c]=d;
+    }
+  }
+}
+
+/* ---------- 计时与存档 ---------- */
+function active(){return S&&!S.over&&!S.won;}
+function currentElapsed(){return S?S.elapsedMs+(active()?Date.now()-S.tickAt:0):0;}
+function checkpoint(){if(S&&active()){const now=Date.now();S.elapsedMs+=now-S.tickAt;S.tickAt=now;}}
+function saveGame(){if(!S)return;checkpoint();try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}}
+function startTimer(){if(window.__ngTimer)clearInterval(window.__ngTimer);window.__ngTimer=setInterval(()=>{if(S)document.getElementById('stTime').textContent=fmt(currentElapsed());},500);}
+function loadGame(){
+  try{
+    const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;
+    const d=JSON.parse(raw);
+    if(!d||!d.solution||!d.rowClues||!d.colClues||!d.states)return false;
+    S=d;S.tickAt=Date.now();S.hintHL=null;
+    document.getElementById('app').classList.remove('is-blank');
+    buildGrid(S.n,S.rowClues,S.colClues);renderAll();startTimer();
+    if(S.over||S.won)setTimeout(()=>showResult(S.won),250);
+    return true;
+  }catch(e){return false;}
+}
+function restartSame(){
+  if(!S)return;
+  const {n,solution,rowClues,colClues,title,source}=S;
+  activatePuzzle({n,solution,rowClues,colClues,title,source});
+}
+
+/* ---------- 开局 ---------- */
+function activatePuzzle(p){
+  S={
+    n:p.n,solution:p.solution,rowClues:p.rowClues,colClues:p.colClues,title:p.title,source:p.source||null,
+    states:Array.from({length:p.n},()=>new Array(p.n).fill(0)),
+    sel:null,mode:'fill',mistakes:0,hints:0,over:false,won:false,
+    elapsedMs:0,tickAt:Date.now(),undoStack:[],hintHL:null,
+  };
+  closeMasks();
+  document.getElementById('app').classList.remove('is-blank');
+  buildGrid(S.n,S.rowClues,S.colClues);renderAll();startTimer();saveGame();
+}
+function startPattern(id){
+  const p=PATTERNS.find(x=>x.id===id);if(!p)return;
+  const solution=p.rows.map(row=>[...row].map(ch=>ch==='#'?1:0));
+  const clues=E.cluesFromGrid(solution);
+  activatePuzzle({n:p.size,solution,rowClues:clues.rows,colClues:clues.cols,title:p.name,source:{type:'pattern',id:p.id}});
+}
+function startRandom(n){
+  const g=G.generateRandom(n,{maxAttempts:60});
+  if(!g){alert('生成超时，请再试一次');return;}
+  activatePuzzle({n,solution:g.solution,rowClues:g.rowClues,colClues:g.colClues,title:`随机 ${n}×${n}`,source:{type:'random',n}});
+}
+function enterBlankMode(){
+  S=null;
+  document.getElementById('app').classList.add('is-blank');
+  const n=10,empty=Array.from({length:n},()=>[]);
+  buildGrid(n,empty,empty);
+  document.getElementById('lvlTag').textContent='未开始';
+  document.getElementById('stTime').textContent='00:00';
+  document.getElementById('stErr').textContent='0';
+  document.getElementById('stHint').textContent='0';
+  document.getElementById('hintCard').classList.remove('show');
+  renderBlank();
+}
+function renderBlank(){
+  for(let r=0;r<10;r++)for(let c=0;c<10;c++){
+    const el=cellEls[r]&&cellEls[r][c];if(!el)continue;
+    el.className='cell';el.innerHTML='';
+  }
+}
+
+/* ---------- 渲染 ---------- */
+function lineRunLengths(line){
+  const runs=[];let n=0;
+  for(const v of line){if(v===1)n++;else if(n){runs.push(n);n=0;}}
+  if(n)runs.push(n);return runs;
+}
+function sameArr(a,b){return a.length===b.length&&a.every((x,i)=>x===b[i]);}
+function renderAll(){
+  if(!S){renderBlank();return;}
+  const n=S.n;
+  document.getElementById('lvlTag').textContent=S.title;
+  document.getElementById('stErr').textContent=S.mistakes+(settings.challenge?'/3':'');
+  document.getElementById('stHint').textContent=S.hints;
+  document.getElementById('stTime').textContent=fmt(currentElapsed());
+  document.getElementById('mFill').classList.toggle('on',S.mode==='fill');
+  document.getElementById('mCross').classList.toggle('on',S.mode==='cross');
+  const rowDone=[],colDone=[];
+  for(let r=0;r<n;r++)rowDone[r]=sameArr(lineRunLengths(S.states[r]),S.rowClues[r]);
+  for(let c=0;c<n;c++){
+    const col=[];for(let r=0;r<n;r++)col.push(S.states[r][c]);
+    colDone[c]=sameArr(lineRunLengths(col),S.colClues[c]);
+  }
+  for(let r=0;r<n;r++)rowClueEls[r].forEach(el=>el.classList.toggle('done',rowDone[r]));
+  for(let c=0;c<n;c++)colClueEls[c].forEach(el=>el.classList.toggle('done',colDone[c]));
+  const sel=S.sel;
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+    const el=cellEls[r][c],st=S.states[r][c];
+    let cls='cell';
+    if(c%5===4&&c!==n-1)cls+=' bold-r';
+    if(r%5===4&&r!==n-1)cls+=' bold-b';
+    if(c===n-1)cls+=' edge-r';
+    if(r===n-1)cls+=' edge-b';
+    if(sel){
+      const[sr,sc]=sel;
+      if(r===sr||c===sc)cls+=' hl';
+      if(r===sr&&c===sc)cls+=' sel';
+    }
+    if(st===1&&S.solution[r][c]===0)cls+=' wrong';
+    if(S.hintHL){
+      const idx=r*n+c;
+      if(idx===S.hintHL.target)cls+=' hint-target';
+      else if(S.hintHL.cells.includes(idx))cls+=' hint-line';
+    }
+    el.className=cls;
+    el.innerHTML=st===1?'<div class="fill"></div>':(st===2?'<span class="cross">×</span>':'');
+  }
+}
+function selectCell(r,c){if(!S||!active())return;clearHintHL();S.sel=[r,c];renderAll();saveGame();}
+
+/* ---------- 变更、撤销、自动补叉 ---------- */
+function pushUndo(before){
+  if(sameGrid(before,S.states))return;
+  S.undoStack.push({states:before});
+  if(S.undoStack.length>300)S.undoStack.shift();
+}
+function sameGrid(a,b){for(let r=0;r<a.length;r++)for(let c=0;c<a.length;c++)if(a[r][c]!==b[r][c])return false;return true;}
+function countMistakeIfNeeded(r,c,value){
+  if(value===1&&S.solution[r][c]===0){
+    S.mistakes++;
+    if(settings.challenge&&S.mistakes>=3){S.over=true;checkpoint();}
+  }
+}
+function applyAutoCross(){
+  if(!settings.autoCross||!S)return;
+  const n=S.n;
+  for(let r=0;r<n;r++){
+    const added=E.autoCrossLine(n,S.rowClues[r],S.states[r]);
+    if(added.length)renderAll();
+  }
+  for(let c=0;c<n;c++){
+    const col=[];for(let r=0;r<n;r++)col.push(S.states[r][c]);
+    const added=E.autoCrossLine(n,S.colClues[c],col);
+    if(added.length)for(let r=0;r<n;r++)S.states[r][c]=col[r];
+  }
+}
+function afterMutation(before){
+  applyAutoCross();
+  pushUndo(before);
+  renderAll();
+  if(S.over){saveGame();showResult(false);return;}
+  if(checkWin())return;
+  saveGame();
+}
+function discreteMutation(fn){
+  if(!S||!active())return;
+  clearHintHL();
+  const before=clone(S.states);
+  fn();
+  afterMutation(before);
+}
+function undo(){
+  if(!S)return;
+  clearHintHL();
+  if(!active()||!S.undoStack.length)return;
+  const a=S.undoStack.pop();
+  S.states=a.states;S.hintHL=null;
+  renderAll();saveGame();
+}
+function eraseSelected(){
+  if(!S||!active()||!S.sel)return;
+  const[r,c]=S.sel;
+  if(S.states[r][c]===0)return;
+  discreteMutation(()=>{S.states[r][c]=0;});
+}
+function setMode(mode){if(!S)return;S.mode=mode;renderAll();saveGame();}
+
+/* ---------- 指针拖动 ---------- */
+let gesture=null;
+function cellFromEvent(e){
+  const el=document.elementFromPoint(e.clientX,e.clientY);
+  const cell=el&&el.closest?el.closest('.cell'):null;
+  if(!cell||!gridEl.contains(cell))return null;
+  return {r:+cell.dataset.r,c:+cell.dataset.c};
+}
+gridEl.addEventListener('contextmenu',e=>{
+  e.preventDefault();
+  if(!S||!active())return;
+  const cell=e.target.closest('.cell');if(!cell)return;
+  const r=+cell.dataset.r,c=+cell.dataset.c;S.sel=[r,c];
+  discreteMutation(()=>{S.states[r][c]=S.states[r][c]===2?0:2;});
+});
+gridEl.addEventListener('pointerdown',e=>{
+  if(!S||!active())return;
+  if(e.button!==0&&e.pointerType==='mouse')return;
+  const cell=e.target.closest('.cell');if(!cell)return;
+  e.preventDefault();
+  const r=+cell.dataset.r,c=+cell.dataset.c;
+  clearHintHL();S.sel=[r,c];
+  const desired=S.mode==='fill'?1:2;
+  const value=S.states[r][c]===desired?0:desired;
+  gesture={before:clone(S.states),value,touched:new Set(),pointerId:e.pointerId};
+  gesture.touched.add(r*S.n+c);
+  S.states[r][c]=value;
+  if(value===1)countMistakeIfNeeded(r,c,1);
+  renderAll();
+});
+document.addEventListener('pointermove',e=>{
+  if(!gesture||!S)return;
+  if(!active()){endGesture();return;}
+  const pos=cellFromEvent(e);if(!pos)return;
+  const key=pos.r*S.n+pos.c;if(gesture.touched.has(key))return;
+  gesture.touched.add(key);
+  S.states[pos.r][pos.c]=gesture.value;
+  if(gesture.value===1)countMistakeIfNeeded(pos.r,pos.c,1);
+  S.sel=[pos.r,pos.c];
+  renderAll();
+});
+function endGesture(){
+  if(!gesture||!S){gesture=null;return;}
+  const before=gesture.before;gesture=null;
+  afterMutation(before);
+}
+document.addEventListener('pointerup',endGesture);
+document.addEventListener('pointercancel',endGesture);
+
+/* ---------- 胜利与结算 ---------- */
+function checkWin(){
+  const n=S.n;
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+    const filled=S.states[r][c]===1;
+    if(filled!==(S.solution[r][c]===1))return false;
+  }
+  checkpoint();S.won=true;
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(S.solution[r][c]===0&&S.states[r][c]===0)S.states[r][c]=2;
+  clearHintHL();renderAll();saveGame();showResult(true);return true;
+}
+function bestKey(){return BEST_KEY+':'+(S.source&&S.source.type==='pattern'?'p:'+S.source.id:'r:'+S.n);}
+function showResult(win){
+  if(!S)return;
+  checkpoint();
+  document.getElementById('rTitle').textContent=win?'完成！':'错误已达 3 次';
+  document.getElementById('rName').textContent=S.title;
+  document.getElementById('rTime').textContent=fmt(currentElapsed());
+  document.getElementById('rErr').textContent=String(S.mistakes);
+  document.getElementById('rHint').textContent=String(S.hints);
+  const bestEl=document.getElementById('rBest');
+  if(win){
+    const key=bestKey(),now=currentElapsed();let best=null;
+    try{best=parseInt(localStorage.getItem(key)||'0',10)||null;}catch(e){}
+    if(!best||now<best){try{localStorage.setItem(key,String(now));}catch(e){}bestEl.textContent='新纪录！';}
+    else bestEl.textContent='本关最佳：'+fmt(best);
+    if(S.source&&S.source.type==='pattern')markDone(S.source.id);
+  }else bestEl.textContent='别灰心，重开本局再试';
+  document.getElementById('mResult').classList.add('show');
+}
+function getDone(){try{return JSON.parse(localStorage.getItem(DONE_KEY)||'{}');}catch(e){return {};}}
+function markDone(id){const d=getDone();d[id]=true;try{localStorage.setItem(DONE_KEY,JSON.stringify(d));}catch(e){}}
+
+/* ---------- 智能提示 ---------- */
+const METHOD_TEXT={
+  line:{name:'行列必然格（枚举排除）',learn:'<p>把当前行/列的线索与已知条件交给排列枚举，列出所有仍合法的填法。如果某个位置在所有合法填法中都必须是实心（或必须为空），它就是可以确定的一格。</p><p>实战中先找合法排列数量最少的行或列，往往最快推进。</p>'},
+  general:{name:'综合推理提示',learn:'<p>当前盘面没有被程序找到「一步必然格」时，需要先做假设或结合更多行列组合。本次会直接揭示一个正确格，帮助你继续推进；复盘时可对照它所在的行与列，思考为什么必须这样填。</p>'}
+};
+function lineKnown(type,index){
+  const n=S.n,known=new Array(n).fill(-1);
+  for(let i=0;i<n;i++){
+    const r=type==='row'?index:i,c=type==='row'?i:index;
+    const st=S.states[r][c];known[i]=st===1?1:(st===2?0:-1);
+  }
+  return known;
+}
+function findHint(){
+  const n=S.n;let best=null;
+  for(let type of ['row','col']){
+    for(let idx=0;idx<n;idx++){
+      const clues=type==='row'?S.rowClues[idx]:S.colClues[idx];
+      const res=E.forcedInLine(n,clues,lineKnown(type,idx));
+      if(!res.ok||!res.cells.length)continue;
+      const unknown=res.cells.filter(x=>{
+        const r=type==='row'?idx:x.index,c=type==='row'?x.index:idx;
+        return S.states[r][c]===0;
+      });
+      if(!unknown.length)continue;
+      if(!best||res.options<best.options)best={type,idx,res,unknown,options:res.options};
+    }
+  }
+  if(best){
+    const cell=best.unknown[0];
+    const r=best.type==='row'?best.idx:cell.index;
+    const c=best.type==='row'?cell.index:best.idx;
+    const line=[];for(let i=0;i<n;i++)line.push(best.type==='row'?best.idx*n+i:i*n+best.idx);
+    const clueText=(best.type==='row'?S.rowClues[best.idx]:S.colClues[best.idx]).join('、')||'无';
+    return {r,c,value:cell.value,method:'line',cells:line,
+      reason:`${best.type==='row'?'第 '+(best.idx+1)+' 行':'第 '+(best.idx+1)+' 列'}的线索是 [${clueText}]，当前还有 ${best.res.options} 种合法排列；目标格在所有排列中都必须是「${cell.value?'实心':'排除'}」。`};
+  }
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+    if(S.states[r][c]===0){
+      const v=S.solution[r][c];
+      const line=[];for(let i=0;i<n;i++)line.push(r*n+i);for(let i=0;i<n;i++)line.push(i*n+c);
+      return {r,c,value:v,method:'general',cells:[...new Set(line)],reason:'当前没有可直接确定的格子，需要进阶假设。已为你选定一格并高亮其所在行列，点「按提示标记」继续。'};
+    }
+  }
+  return null;
+}
+function hint(){
+  if(!S||!active())return;
+  const h=findHint();if(!h)return;
+  S.hintHL={target:h.r*S.n+h.c,cells:h.cells,method:h.method};S.sel=[h.r,h.c];
+  document.getElementById('hcMethod').textContent=METHOD_TEXT[h.method].name;
+  document.getElementById('hcReason').textContent=h.reason;
+  document.getElementById('hintCard').classList.add('show');
+  renderAll();saveGame();
+}
+function clearHintHL(){
+  if(S)S.hintHL=null;
+  const card=document.getElementById('hintCard');if(card)card.classList.remove('show');
+  document.querySelectorAll('.cell.hint-target,.cell.hint-line').forEach(el=>el.classList.remove('hint-target','hint-line'));
+}
+function applyHint(){
+  if(!S||!S.hintHL)return;
+  const idx=S.hintHL.target,r=Math.floor(idx/S.n),c=idx%S.n;
+  const before=clone(S.states);
+  S.states[r][c]=S.solution[r][c]===1?1:2;
+  S.hints++;clearHintHL();applyAutoCross();pushUndo(before);
+  renderAll();
+  if(checkWin())return;
+  saveGame();
+}
+let hintUnlocked=false;
+function todayPin(){const d=new Date();return String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');}
+function openHintPin(){
+  if(!S||!active())return;
+  if(hintUnlocked){hint();return;}
+  const mask=document.getElementById('mHintPin'),input=document.getElementById('hintPin'),err=document.getElementById('hintPinErr');
+  input.value='';err.textContent='';mask.classList.add('show');setTimeout(()=>input.focus(),60);
+}
+function submitHintPin(){
+  const input=document.getElementById('hintPin'),err=document.getElementById('hintPinErr');
+  if(input.value.trim()===todayPin()){
+    hintUnlocked=true;document.getElementById('mHintPin').classList.remove('show');hint();
+  }else{err.textContent='PIN 码错误，无法打开提示';input.value='';input.focus();}
+}
+function openMethod(){
+  const m=(S&&S.hintHL&&S.hintHL.method)||'line';
+  document.getElementById('mMethodTitle').textContent=METHOD_TEXT[m].name;
+  document.getElementById('mMethodBody').innerHTML=METHOD_TEXT[m].learn;
+  document.getElementById('mMethod').classList.add('show');
+}
+
+/* ---------- 弹窗与新游戏列表 ---------- */
+function closeMasks(){document.querySelectorAll('.mask').forEach(m=>m.classList.remove('show'));}
+document.querySelectorAll('.mask').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('show');}));
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeMasks));
+function openNew(){
+  document.getElementById('optAuto').checked=!!settings.autoCross;
+  document.getElementById('optChallenge').checked=!!settings.challenge;
+  const done=getDone(),list=document.getElementById('patternList');list.innerHTML='';
+  for(const p of PATTERNS){
+    const b=document.createElement('button');b.className='pbtn'+(done[p.id]?' done':'');
+    b.innerHTML=`<span class="pname">${p.name}</span><small>${p.size}×${p.size} · ${p.theme}</small>`;
+    b.addEventListener('click',()=>startPattern(p.id));list.appendChild(b);
+  }
+  document.getElementById('mNew').classList.add('show');
+}
+
+/* ---------- 事件绑定 ---------- */
+document.getElementById('mFill').addEventListener('click',()=>setMode('fill'));
+document.getElementById('mCross').addEventListener('click',()=>setMode('cross'));
+document.getElementById('tUndo').addEventListener('click',undo);
+document.getElementById('tErase').addEventListener('click',eraseSelected);
+document.getElementById('tHint').addEventListener('click',openHintPin);
+document.getElementById('tRestart').addEventListener('click',()=>{if(S&&confirm('确定重开本局？当前进度将清空。'))restartSame();});
+document.getElementById('bNew').addEventListener('click',openNew);
+document.getElementById('bHelp').addEventListener('click',()=>document.getElementById('mHelp').classList.add('show'));
+document.getElementById('optAuto').addEventListener('change',e=>{settings.autoCross=e.target.checked;saveSettings();});
+document.getElementById('optChallenge').addEventListener('change',e=>{settings.challenge=e.target.checked;saveSettings();if(S)renderAll();});
+document.querySelectorAll('.rand-btn').forEach(b=>b.addEventListener('click',()=>startRandom(+b.dataset.n)));
+document.getElementById('hintPinOk').addEventListener('click',submitHintPin);
+document.getElementById('hintPin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitHintPin();}});
+document.getElementById('hcFill').addEventListener('click',applyHint);
+document.getElementById('hcLearn').addEventListener('click',openMethod);
+document.getElementById('hcClose').addEventListener('click',()=>{clearHintHL();renderAll();});
+document.getElementById('rAgain').addEventListener('click',()=>{
+  closeMasks();
+  if(S&&S.source&&S.source.type==='random')startRandom(S.n);else restartSame();
+});
+document.addEventListener('keydown',e=>{
+  if(document.querySelector('.mask.show'))return;
+  if(!S||!active())return;
+  if(e.key.toLowerCase()==='h'){openHintPin();return;}
+  if(e.key.toLowerCase()==='z'){undo();return;}
+  if(!S.sel)return;
+  let[r,c]=S.sel;
+  const moves={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]};
+  if(moves[e.key]){r=Math.max(0,Math.min(S.n-1,r+moves[e.key][0]));c=Math.max(0,Math.min(S.n-1,c+moves[e.key][1]));S.sel=[r,c];renderAll();e.preventDefault();}
+  else if(e.key===' '||e.key.toLowerCase()==='f'){e.preventDefault();discreteMutation(()=>{S.states[r][c]=S.states[r][c]===1?0:1;if(S.states[r][c]===1)countMistakeIfNeeded(r,c,1);});}
+  else if(e.key.toLowerCase()==='x'){discreteMutation(()=>{S.states[r][c]=S.states[r][c]===2?0:2;});}
+  else if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();eraseSelected();}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){checkpoint();saveGame();}});
+
+/* ---------- 版本自愈 ---------- */
+function performReload(url){location.replace(url);}
+async function checkVersionUpdate(){
+  try{
+    const resp=await fetch('version.json?ts='+Date.now(),{cache:'no-store'});
+    if(!resp.ok)return;
+    const data=await resp.json();const latest=data&&data.version;
+    if(!latest||latest===APP_VERSION)return;
+    const guard='nonogram-upd-'+latest;
+    if(sessionStorage.getItem(guard))return;
+    sessionStorage.setItem(guard,'1');performReload('index.html?v='+latest);
+  }catch(e){}
+}
+
+/* ---------- 启动 ---------- */
+document.getElementById('appVer').textContent='v'+APP_VERSION;
+if(!loadGame())enterBlankMode();
+if(location.protocol==='http:'||location.protocol==='https:')checkVersionUpdate();
+window.__ng={get S(){return S;},startPattern,startRandom,findHint,checkWin,APP_VERSION};
+</script>
+</body>
+</html>
