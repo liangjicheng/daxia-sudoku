@@ -588,7 +588,7 @@ function hint(){
   document.getElementById('hintCard').classList.add('show');
   renderAll();saveGame();
 }
-/* ---------------- 提示功能 PIN 门禁（当天 MMDD，会话内解锁一次） ---------------- */
+/* ---------------- 提示功能访问验证（会话内解锁一次） ---------------- */
 let hintUnlocked=false;
 function todayPin(){
   const d=new Date();
